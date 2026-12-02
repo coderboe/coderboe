@@ -121,15 +121,15 @@ Exploring VLANs, Linux networking, firewalls, and authorized security exercises.
 
 <div align="center">
 
-<a href="https://github.com/coderboe?tab=overview&from=2026-12-01&to=2026-12-31">
-<img src="https://streak-stats.demolab.com/?user=coderboe&hide_border=true&background=0D1117&ring=E54864&fire=FF6B6B&currStreakLabel=FF7285&sideLabels=C9D1D9&dates=8B949E&stroke=242C3A" alt="GitHub contributions, current streak and longest streak for coderboe (third-party image)" width="65%" />
+<a href="https://github.com/coderboe?tab=overview">
+<img src="./profile/streak.svg" alt="GitHub contribution streak — automatically refreshed by GitHub Actions" width="75%" />
 </a>
 
 <br />
 
 **[View my GitHub contributions →](https://github.com/coderboe?tab=overview)**
 
-<sub>The streak image is provided by a third-party service and may occasionally be unavailable. GitHub's native contribution graph is the reliable source.</sub>
+<sub>The streak card is generated daily by a workflow in this repository. For the latest official contribution history, visit my GitHub profile.</sub>
 
 </div>
 
