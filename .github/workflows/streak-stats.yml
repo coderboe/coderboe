@@ -17,17 +17,39 @@ jobs:
     steps:
       - name: Checkout profile repository
         uses: actions/checkout@v4
-      - name: Verify GitHub contribution API response
+      - name: Diagnose GitHub contribution API data
         shell: bash
         env:
           STATS_TOKEN: ${{ secrets.STREAK_STATS_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
           import json, os, urllib.request, urllib.error
-          query = '{"query":"query { user(login: \\"coderboe\\") { contributionsCollection { contributionCalendar { totalContributions } } } }"}'
+          from datetime import datetime, timezone, timedelta
+          now = datetime.now(timezone.utc)
+          from_rolling = (now - timedelta(days=365)).isoformat()
+          from_year = datetime(now.year, 1, 1, tzinfo=timezone.utc).isoformat()
+          to_date = now.isoformat()
+          query = """
+          query($rolling: DateTime!, $yearStart: DateTime!, $to: DateTime!) {
+            viewer { login }
+            user(login: "coderboe") {
+              login
+              rolling: contributionsCollection(from: $rolling, to: $to) {
+                contributionCalendar { totalContributions }
+              }
+              calendarYear: contributionsCollection(from: $yearStart, to: $to) {
+                contributionCalendar { totalContributions }
+              }
+            }
+          }
+          """
+          body = json.dumps({
+              "query": query,
+              "variables": {"rolling": from_rolling, "yearStart": from_year, "to": to_date}
+          }).encode()
           req = urllib.request.Request(
               "https://api.github.com/graphql",
-              data=query.encode(),
+              data=body,
               headers={
                   "Authorization": "Bearer " + os.environ["STATS_TOKEN"],
                   "Content-Type": "application/json",
@@ -38,16 +60,21 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as r:
                   payload = json.load(r)
           except urllib.error.HTTPError as e:
-              raise SystemExit(f"GitHub GraphQL HTTP {e.code}; check token access.")
+              raise SystemExit(f"GitHub GraphQL HTTP {e.code}; check token authorization.")
           if payload.get("errors"):
-              raise SystemExit("GitHub GraphQL returned errors: " + str(payload["errors"]))
-          data = payload.get("data", {}).get("user")
-          if not data:
-              raise SystemExit("GitHub GraphQL returned no user contribution data.")
-          total = data["contributionsCollection"]["contributionCalendar"]["totalContributions"]
-          print(f"GitHub GraphQL contribution calendar: {total} contributions")
-          if total == 0:
-              raise SystemExit("GitHub GraphQL itself returned zero contributions; investigate token or API before updating SVG.")
+              raise SystemExit("GraphQL errors: " + str(payload["errors"]))
+          user = (payload.get("data") or {}).get("user")
+          viewer = (payload.get("data") or {}).get("viewer")
+          if not user or not viewer:
+              raise SystemExit("GitHub GraphQL did not return user/viewer information")
+          rolling = user["rolling"]["contributionCalendar"]["totalContributions"]
+          annual = user["calendarYear"]["contributionCalendar"]["totalContributions"]
+          print(f"Authenticated viewer: {viewer['login']}")
+          print(f"Queried user: {user['login']}")
+          print(f"Rolling 365-day contributions: {rolling}")
+          print(f"Calendar year {now.year} contributions: {annual}")
+          if rolling == 0 and annual == 0:
+              raise SystemExit("Both explicitly dated GitHub API queries returned 0. Compare viewer and account visibility before changing the generator.")
           PY
       - name: Generate red-themed streak image
         uses: zients/github-readme-streak-stats@v2
