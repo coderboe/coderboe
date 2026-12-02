@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="Lu Taw - Cybersecurity, Linux, Automation">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#090D19"/><stop offset=".6" stop-color="#121A2C"/><stop offset="1" stop-color="#080B12"/></linearGradient>
+<linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FF4D61"/><stop offset="1" stop-color="#A6092E"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#E11945" stop-opacity=".25"/><stop offset="1" stop-color="#E11945" stop-opacity="0"/></radialGradient>
+<pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#314059" stroke-opacity=".18"/></pattern>
+</defs>
+<rect width="1200" height="320" rx="22" fill="url(#bg)"/>
+<rect width="1200" height="320" rx="22" fill="url(#grid)"/>
+<circle cx="948" cy="159" r="225" fill="url(#glow)"/>
+<path d="M0 9H1200M0 311H1200" stroke="#D92A4D" stroke-width="3" opacity=".7"/>
+<path d="M58 54H194M58 266H220" stroke="#EF3456" stroke-width="3" stroke-linecap="round"/>
+<g fill="none" stroke="#AB2448" stroke-opacity=".55" stroke-width="2">
+<circle cx="958" cy="160" r="123"/><circle cx="958" cy="160" r="100" stroke-dasharray="10 12"/><circle cx="958" cy="160" r="75" stroke-dasharray="3 12"/>
+<path d="M760 160H816M1100 160H1158M958 10V40M958 282V309"/>
+</g>
+<g fill="url(#red)" stroke="#FF6777" stroke-width="1.3" stroke-linejoin="round">
+<path d="M956 81L985 112L1014 108L1000 132L1029 144L1008 155L990 146L974 159L968 184L956 173L944 184L938 159L922 146L904 155L883 144L912 132L898 108L927 112Z"/>
+<path d="M940 161L868 114L797 122L866 156L811 173L876 179L921 191L955 228L958 183Z"/>
+<path d="M976 161L1048 114L1119 122L1050 156L1105 173L1040 179L995 191L961 228L958 183Z"/>
+</g>
+<path d="M954 113L963 119L955 124Z" fill="#FFFFFF"/>
+<path d="M877 178L845 205H795M1039 178L1071 205H1121M958 229V259" fill="none" stroke="#FE4465" stroke-width="2"/>
+<g fill="#FE4465"><circle cx="795" cy="205" r="4"/><circle cx="1121" cy="205" r="4"/><circle cx="958" cy="259" r="4"/></g>
+<text x="58" y="110" font-family="Arial, Helvetica, sans-serif" font-size="22" letter-spacing="4" font-weight="700" fill="#FA516B">SECURITY RESEARCH / LINUX ENGINEERING</text>
+<text x="54" y="185" font-family="Arial, Helvetica, sans-serif" font-size="81" font-weight="800" fill="#F5F7FB">LU TAW</text>
+<text x="59" y="224" font-family="Arial, Helvetica, sans-serif" font-size="23" letter-spacing="2" fill="#B6C5D8">RED TEAM  •  RHEL  •  ANSIBLE  •  AUTOMATION</text>
+<rect x="58" y="248" width="290" height="32" rx="16" fill="#4A142B" stroke="#A52C4E"/>
+<text x="76" y="270" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" letter-spacing="2" fill="#FFB5C1">LEARN  ·  BUILD  ·  SECURE</text>
+</svg>
