@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="assets/profile-header.svg" alt="Lu Taw — Security research, Linux engineering, Red Team and Ansible" width="100%" />
+<img src="assets/RedEagleAIR_GitHub_Blinking_Banner.gif"
+     alt="RedEagleAIR animated eagle banner"
+     width="100%" />
 
 <br />
 
@@ -10,8 +12,10 @@
 
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Lu%20Taw-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/lutaw/)
 [![GitHub](https://img.shields.io/badge/GitHub-coderboe-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/coderboe)
+<!--
 [![Portfolio](https://img.shields.io/badge/Portfolio-Visit-CE2349?style=for-the-badge&logo=githubpages&logoColor=white)](https://coderboe.github.io/portfolio/)
 
+-->
 </div>
 
 ---
