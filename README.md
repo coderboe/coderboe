@@ -127,7 +127,7 @@ Exploring VLANs, Linux networking, firewalls, and authorized security exercises.
 
 <br />
 
-**[View my live GitHub contribution graph →](https://github.com/coderboe#user-activity-overview)**
+**[View my GitHub contributions →](https://github.com/coderboe?tab=overview)**
 
 <sub>The streak image is provided by a third-party service and may occasionally be unavailable. GitHub's native contribution graph is the reliable source.</sub>
 
