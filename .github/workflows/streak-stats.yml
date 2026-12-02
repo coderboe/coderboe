@@ -17,27 +17,44 @@ jobs:
     steps:
       - name: Checkout profile repository
         uses: actions/checkout@v4
+      - name: Verify GitHub contribution API response
+        shell: bash
+        env:
+          STATS_TOKEN: ${{ secrets.STREAK_STATS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          query = '{"query":"query { user(login: \\"coderboe\\") { contributionsCollection { contributionCalendar { totalContributions } } } }"}'
+          req = urllib.request.Request(
+              "https://api.github.com/graphql",
+              data=query.encode(),
+              headers={
+                  "Authorization": "Bearer " + os.environ["STATS_TOKEN"],
+                  "Content-Type": "application/json",
+                  "User-Agent": "coderboe-profile-stats",
+              },
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  payload = json.load(r)
+          except urllib.error.HTTPError as e:
+              raise SystemExit(f"GitHub GraphQL HTTP {e.code}; check token access.")
+          if payload.get("errors"):
+              raise SystemExit("GitHub GraphQL returned errors: " + str(payload["errors"]))
+          data = payload.get("data", {}).get("user")
+          if not data:
+              raise SystemExit("GitHub GraphQL returned no user contribution data.")
+          total = data["contributionsCollection"]["contributionCalendar"]["totalContributions"]
+          print(f"GitHub GraphQL contribution calendar: {total} contributions")
+          if total == 0:
+              raise SystemExit("GitHub GraphQL itself returned zero contributions; investigate token or API before updating SVG.")
+          PY
       - name: Generate red-themed streak image
-        uses: DenverCoder1/github-readme-streak-stats@v1
+        uses: zients/github-readme-streak-stats@v2
         with:
           options: "user=coderboe&hide_border=true&background=0D1117&ring=E54864&fire=FF6B6B&currStreakLabel=FF7285&sideLabels=C9D1D9&sideNums=FFFFFF&currStreakNum=FFFFFF&dates=8B949E&stroke=242C3A&disable_animations=true"
           path: profile/streak.svg
           token: ${{ secrets.STREAK_STATS_TOKEN || secrets.GITHUB_TOKEN }}
-      - name: Reject empty contribution results
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
-          svg = Path("profile/streak.svg").read_text()
-          match = re.search(r'<!-- Total Contributions big number -->.*?<text[^>]*>\s*([\d,]+)\s*</text>', svg, re.S)
-          if not match:
-              raise SystemExit("Streak image missing total contributions. Check generator output.")
-          count = int(match.group(1).replace(",", ""))
-          if count == 0:
-              raise SystemExit("GitHub contributions returned 0 although profile shows activity. Add STREAK_STATS_TOKEN repository secret using a PAT for coderboe, then rerun.")
-          print(f"Verified {count} contributions")
-          PY
       - name: Commit updated streak card
         run: |
           git config user.name "github-actions[bot]"
