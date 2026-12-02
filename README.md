@@ -39,7 +39,7 @@ Here are some ideas to get you started:
 ### 📘 Currently Learning
 - Red Hat EX374: Developing Automation with Ansible Automation Platform
 - DevOps tools and best practices
-  
+<!--  
 - [MyResearch](https://coderboe.github.io/portfolio/)
-  
+-->  
 ### 📫 Contact: [LinkedIn Profile](https://www.linkedin.com/in/lutaw/)
