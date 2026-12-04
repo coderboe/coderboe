@@ -20,7 +20,7 @@
 
 ---
 
-### `whoami` 🖥️
+### `coderboe@parrot$ whoami` 
 
 ```yaml
 name: Lu Taw
