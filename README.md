@@ -141,7 +141,7 @@ Exploring VLANs, Linux networking, firewalls, and authorized security exercises.
 
 Interested in Linux, security research, and building reliable systems?
 
-[**LinkedIn**](https://www.linkedin.com/in/lutaw/) · [**GitHub**](https://github.com/coderboe) · [**Portfolio**](https://coderboe.github.io/portfolio/)
+[**LinkedIn**](https://www.linkedin.com/in/lutaw/) · [**GitHub**](https://github.com/coderboe) <!--· [**Portfolio**](https://coderboe.github.io/portfolio/) -->
 
 **Keep learning. Keep building. Keep improving.** 🦅
 
