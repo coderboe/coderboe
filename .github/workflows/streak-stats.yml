@@ -17,71 +17,163 @@ jobs:
     steps:
       - name: Checkout profile repository
         uses: actions/checkout@v4
-      - name: Diagnose GitHub contribution API data
+      - name: Generate red-themed streak image
         shell: bash
         env:
-          STATS_TOKEN: ${{ secrets.STREAK_STATS_TOKEN || secrets.GITHUB_TOKEN }}
+          STATS_TOKEN: ${{ secrets.STREAK_STATS_TOKEN }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request, urllib.error
-          from datetime import datetime, timezone, timedelta
-          now = datetime.now(timezone.utc)
-          from_rolling = (now - timedelta(days=365)).isoformat()
-          from_year = datetime(now.year, 1, 1, tzinfo=timezone.utc).isoformat()
-          to_date = now.isoformat()
-          query = """
-          query($rolling: DateTime!, $yearStart: DateTime!, $to: DateTime!) {
-            viewer { login }
-            user(login: "coderboe") {
-              login
-              rolling: contributionsCollection(from: $rolling, to: $to) {
-                contributionCalendar { totalContributions }
-              }
-              calendarYear: contributionsCollection(from: $yearStart, to: $to) {
-                contributionCalendar { totalContributions }
-              }
-            }
-          }
-          """
-          body = json.dumps({
-              "query": query,
-              "variables": {"rolling": from_rolling, "yearStart": from_year, "to": to_date}
-          }).encode()
-          req = urllib.request.Request(
-              "https://api.github.com/graphql",
-              data=body,
-              headers={
-                  "Authorization": "Bearer " + os.environ["STATS_TOKEN"],
-                  "Content-Type": "application/json",
-                  "User-Agent": "coderboe-profile-stats",
-              },
-          )
-          try:
-              with urllib.request.urlopen(req, timeout=20) as r:
-                  payload = json.load(r)
-          except urllib.error.HTTPError as e:
-              raise SystemExit(f"GitHub GraphQL HTTP {e.code}; check token authorization.")
-          if payload.get("errors"):
-              raise SystemExit("GraphQL errors: " + str(payload["errors"]))
-          user = (payload.get("data") or {}).get("user")
-          viewer = (payload.get("data") or {}).get("viewer")
-          if not user or not viewer:
-              raise SystemExit("GitHub GraphQL did not return user/viewer information")
-          rolling = user["rolling"]["contributionCalendar"]["totalContributions"]
-          annual = user["calendarYear"]["contributionCalendar"]["totalContributions"]
-          print(f"Authenticated viewer: {viewer['login']}")
-          print(f"Queried user: {user['login']}")
-          print(f"Rolling 365-day contributions: {rolling}")
-          print(f"Calendar year {now.year} contributions: {annual}")
-          if rolling == 0 and annual == 0:
-              raise SystemExit("Both explicitly dated GitHub API queries returned 0. Compare viewer and account visibility before changing the generator.")
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+          from datetime import date, datetime, time, timedelta, timezone
+          from pathlib import Path
+          from xml.etree import ElementTree
+          
+          LOGIN = "coderboe"
+          DAY = timedelta(days=1)
+          UTC = timezone.utc
+          ENDPOINT = "https://api.github.com/graphql"
+          
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          
+          def graphql(query, variables):
+              token = os.environ.get("STATS_TOKEN")
+              if not token:
+                  raise SystemExit("STREAK_STATS_TOKEN is missing; refusing public-only statistics.")
+              request = urllib.request.Request(
+                  ENDPOINT,
+                  data=json.dumps({"query": query, "variables": variables}).encode(),
+                  headers={
+                      "Authorization": "Bearer " + token,
+                      "Content-Type": "application/json",
+                      "User-Agent": "coderboe-profile-stats",
+                  },
+              )
+              try:
+                  with urllib.request.build_opener(NoRedirect()).open(request, timeout=30) as response:
+                      payload = json.load(response)
+              except urllib.error.HTTPError as exc:
+                  raise SystemExit(f"GitHub GraphQL HTTP {exc.code}; check the secret and permissions.")
+              except (urllib.error.URLError, TimeoutError, ValueError):
+                  raise SystemExit("GitHub GraphQL request failed; keeping the existing card.")
+              if payload.get("errors") or not payload.get("data"):
+                  raise SystemExit("GitHub GraphQL returned errors or missing data; keeping the existing card.")
+              return payload["data"]
+          
+          def contributions(now):
+              identity = graphql("""
+                  query($login: String!) {
+                      viewer { login }
+                      user(login: $login) { login createdAt }
+                  }
+              """, {"login": LOGIN})
+              user = identity.get("user")
+              if not user or identity["viewer"]["login"].lower() != LOGIN.lower():
+                  raise SystemExit("STREAK_STATS_TOKEN must authenticate the profile owner.")
+              first = date.fromisoformat(user["createdAt"][:10])
+              today = now.date()
+              if first > today:
+                  raise SystemExit("Invalid account creation date.")
+              counts = {}
+              start = first
+              while start <= today:
+                  end = min(start + timedelta(days=364), today)
+                  from_dt = datetime.combine(start, time.min, UTC)
+                  to_dt = min(datetime.combine(end, time(23, 59, 59), UTC), now)
+                  data = graphql("""
+                      query($login: String!, $from: DateTime!, $to: DateTime!) {
+                          user(login: $login) {
+                              contributionsCollection(from: $from, to: $to) {
+                                  contributionCalendar {
+                                      totalContributions
+                                      weeks { contributionDays { date contributionCount } }
+                                  }
+                              }
+                          }
+                      }
+                  """, {"login": LOGIN, "from": from_dt.isoformat(), "to": to_dt.isoformat()})
+                  calendar = data["user"]["contributionsCollection"]["contributionCalendar"]
+                  window = {}
+                  for week in calendar["weeks"]:
+                      for entry in week["contributionDays"]:
+                          day = date.fromisoformat(entry["date"])
+                          count = entry["contributionCount"]
+                          if start <= day <= end:
+                              if day in window or type(count) is not int or count < 0:
+                                  raise SystemExit("Unexpected contribution calendar data.")
+                              window[day] = count
+                  if sum(window.values()) != calendar["totalContributions"]:
+                      raise SystemExit("Contribution calendar totals disagree; keeping the existing card.")
+                  if len(window) != (end - start).days + 1:
+                      raise SystemExit("Contribution calendar is incomplete; keeping the existing card.")
+                  counts.update(window)
+                  start = end + DAY
+              if not any(counts.values()):
+                  raise SystemExit("GitHub returned zero contributions; keeping the existing card.")
+              return counts
+          
+          def streaks(counts, today):
+              active = sorted(day for day, count in counts.items() if count > 0 and day <= today)
+              longest = 0
+              longest_start = longest_end = start = previous = None
+              length = 0
+              for day in active:
+                  if previous is None or day != previous + DAY:
+                      start, length = day, 0
+                  length += 1
+                  if length > longest:
+                      longest, longest_start, longest_end = length, start, day
+                  previous = day
+              # A day without contributions is not missed until it has ended.
+              end = today if counts.get(today, 0) else today - DAY
+              current = 0
+              cursor = end
+              while counts.get(cursor, 0) > 0:
+                  current += 1
+                  cursor -= DAY
+              return current, (cursor + DAY, end) if current else (None, None), longest, (longest_start, longest_end)
+          
+          def date_label(day, year=False):
+              return f"{day:%b} {day.day}" + (f", {day.year}" if year else "")
+          
+          def range_label(start, end, today):
+              if start is None:
+                  return ""
+              if start == end:
+                  return date_label(start, start.year != today.year)
+              if start.year != end.year:
+                  return f"{start:%b} {start.day}, {start.year % 100:02d} - {end:%b} {end.day}, {end.year % 100:02d}"
+              return f"{date_label(start)} - {date_label(end, end.year != today.year)}"
+          
+          def render(counts, today):
+              total = format(sum(counts.values()), ",")
+              since = "Since " + date_label(min(day for day, count in counts.items() if count), True)
+              current, current_range, longest, longest_range = streaks(counts, today)
+              current_dates = range_label(*current_range, today)
+              longest_dates = range_label(*longest_range, today)
+              svg = """<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 495 195' width='495px' height='195px' role='img' aria-label='coderboe&apos;s GitHub streak'><title>coderboe&apos;s GitHub streak</title><defs><clipPath id='streak-card-clip'><rect width='495' height='195' rx='4.5'/></clipPath><mask id='streak-ring-mask'><rect width='495' height='195' fill='white'/><ellipse cx='247.5' cy='32' rx='13' ry='18' fill='black'/></mask></defs><rect width='495' height='195' rx='4.5' fill='#0D1117'/><g clip-path='url(#streak-card-clip)'><line x1='165' y1='28' x2='165' y2='170' stroke='#242C3A' stroke-width='1' opacity='0.35'/><line x1='330' y1='28' x2='330' y2='170' stroke='#242C3A' stroke-width='1' opacity='0.35'/><g text-anchor='middle'><text x='82.5' y='80' fill='#FFFFFF' font-family='Segoe UI, Ubuntu, sans-serif' font-size='28' font-weight='700'>{total}</text><text x='82.5' y='116' fill='#C9D1D9' font-family='Segoe UI, Ubuntu, sans-serif' font-size='14' font-weight='400'>Total Contributions</text><text x='82.5' y='146' fill='#8B949E' font-family='Segoe UI, Ubuntu, sans-serif' font-size='12' font-weight='400'>{since}</text></g><g text-anchor='middle'><circle cx='247.5' cy='71' r='40' fill='none' stroke='#E54864' stroke-width='5' mask='url(#streak-ring-mask)'/><path d='M 1.5 0.67 C 1.5 0.67 2.24 3.32 2.24 5.47 C 2.24 7.53 0.89 9.2 -1.17 9.2 C -3.23 9.2 -4.79 7.53 -4.79 5.47 L -4.76 5.11 C -6.78 7.51 -8 10.62 -8 13.99 C -8 18.41 -4.42 22 0 22 C 4.42 22 8 18.41 8 13.99 C 8 8.6 5.41 3.79 1.5 0.67 Z' transform='translate(247.5 19.5) scale(0.9)' fill='#FF6B6B'/><text x='247.5' y='80' fill='#FFFFFF' font-family='Segoe UI, Ubuntu, sans-serif' font-size='28' font-weight='700'>{current}</text><text x='247.5' y='140' fill='#FF7285' font-family='Segoe UI, Ubuntu, sans-serif' font-size='14' font-weight='700'>Current Streak</text><text x='247.5' y='166' fill='#8B949E' font-family='Segoe UI, Ubuntu, sans-serif' font-size='12' font-weight='400'>{current_dates}</text></g><g text-anchor='middle'><text x='412.5' y='80' fill='#FFFFFF' font-family='Segoe UI, Ubuntu, sans-serif' font-size='28' font-weight='700'>{longest}</text><text x='412.5' y='116' fill='#C9D1D9' font-family='Segoe UI, Ubuntu, sans-serif' font-size='14' font-weight='400'>Longest Streak</text><text x='412.5' y='146' fill='#8B949E' font-family='Segoe UI, Ubuntu, sans-serif' font-size='12' font-weight='400'>{longest_dates}</text></g></g><rect x='0.5' y='0.5' width='494' height='194' rx='4' fill='none' stroke='transparent'/></svg>"""
+              return svg.format(total=total, since=since, current=current, longest=longest,
+                                current_dates=current_dates, longest_dates=longest_dates) + "\n"
+          
+          def main():
+              now = datetime.now(UTC)
+              counts = contributions(now)
+              svg = render(counts, now.date())
+              ElementTree.fromstring(svg)
+              path = Path("profile/streak.svg")
+              path.parent.mkdir(parents=True, exist_ok=True)
+              temp = path.with_suffix(".svg.tmp")
+              temp.write_text(svg, encoding="utf-8")
+              temp.replace(path)
+              print("Contribution calendar validated; red-themed SVG generated.")
+          
+          if __name__ == "__main__":
+              main()
           PY
-      - name: Generate red-themed streak image
-        uses: zients/github-readme-streak-stats@v2
-        with:
-          options: "user=coderboe&hide_border=true&background=0D1117&ring=E54864&fire=FF6B6B&currStreakLabel=FF7285&sideLabels=C9D1D9&sideNums=FFFFFF&currStreakNum=FFFFFF&dates=8B949E&stroke=242C3A&disable_animations=true"
-          path: profile/streak.svg
-          token: ${{ secrets.STREAK_STATS_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Commit updated streak card
         run: |
           git config user.name "github-actions[bot]"
